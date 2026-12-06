@@ -1,7 +1,7 @@
 name = "HiddenMarkovModels"
 uuid = "84ca31d5-effc-45e0-bfda-5a68cd981f47"
 authors = ["Guillaume Dalle"]
-version = "0.7.1"
+version = "0.7.2"
 
 [deps]
 ArgCheck = "dce04be8-c92d-5529-be00-80e4d2c0e197"
@@ -25,7 +25,7 @@ HiddenMarkovModelsDistributionsExt = "Distributions"
 [compat]
 ArgCheck = "2.3"
 ChainRulesCore = "1.16"
-DensityInterface = "0.4"
+DensityInterface = "0.4, 1"
 Distributions = "0.25"
 DocStringExtensions = "0.9"
 FillArrays = "1"
