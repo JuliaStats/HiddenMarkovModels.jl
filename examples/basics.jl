@@ -144,6 +144,16 @@ Since it is a local optimization procedure, it requires a starting point that is
 init_guess = [0.5, 0.5]
 trans_guess = [0.6 0.4; 0.3 0.7]
 dists_guess = [MvNormal([-0.4, -0.7], I), MvNormal([0.4, 0.7], I)]
+# Fitting concrete `MvNormal` types fails since Distributions v0.25.129.  #src
+# The upstream fix is pending, see JuliaStats/Distributions.jl#2074.  #src
+# Until it is released, we switch to `LightDiagNormal` in the tests.  #src
+if pkgversion(Distributions) >= v"0.25.129"  #src
+    dists_guess = [  #src
+        HiddenMarkovModels.LightDiagNormal([-0.4, -0.7], ones(2)),  #src
+        HiddenMarkovModels.LightDiagNormal([0.4, 0.7], ones(2)),  #src
+    ]  #src
+    Distributions.mean(d::HiddenMarkovModels.LightDiagNormal) = d.μ  #src
+end  #src
 hmm_guess = HMM(init_guess, trans_guess, dists_guess);
 
 #=

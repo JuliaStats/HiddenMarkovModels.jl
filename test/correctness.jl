@@ -13,6 +13,11 @@ TEST_SUITE = get(ENV, "JULIA_HMM_TEST_SUITE", "Standard")
 
 ## Settings
 
+#= Fitting concrete `MvNormal` types fails since Distributions v0.25.129.
+The upstream fix is pending, see JuliaStats/Distributions.jl#2074.
+TODO: restrict this check to the broken versions once the fix is released. =#
+MVNORMAL_FIT_BROKEN = pkgversion(Distributions) >= v"0.25.129"
+
 T, K = 100, 200
 
 init = [0.4, 0.6]
@@ -54,17 +59,25 @@ seq_ends = cumsum(length.(control_seqs));
 end
 
 @testset verbose = true "DiagNormal" begin
-    dists = [MvNormal(μ[1], Diagonal(abs2.(σ))), MvNormal(μ[2], Diagonal(abs2.(σ)))]
-    dists_guess = [
-        MvNormal(μ_guess[1], Diagonal(abs2.(σ))), MvNormal(μ_guess[2], Diagonal(abs2.(σ)))
-    ]
+    if MVNORMAL_FIT_BROKEN
+        # Switch to `LightDiagNormal` until the upstream fix is released (see above)
+        dists = [LightDiagNormal(μ[1], σ), LightDiagNormal(μ[2], σ)]
+        dists_guess = [LightDiagNormal(μ_guess[1], σ), LightDiagNormal(μ_guess[2], σ)]
+    else
+        dists = [MvNormal(μ[1], Diagonal(abs2.(σ))), MvNormal(μ[2], Diagonal(abs2.(σ)))]
+        dists_guess = [
+            MvNormal(μ_guess[1], Diagonal(abs2.(σ))),
+            MvNormal(μ_guess[2], Diagonal(abs2.(σ))),
+        ]
+    end
 
     hmm = HMM(init, trans, dists)
     hmm_guess = HMM(init_guess, trans_guess, dists_guess)
 
     rng = StableRNG(63)
     if TEST_SUITE == "HMMBase"
-        test_identical_hmmbase(rng, hmm, T; hmm_guess)
+        # HMMBase only supports Distributions.jl types, so there is no fallback
+        MVNORMAL_FIT_BROKEN || test_identical_hmmbase(rng, hmm, T; hmm_guess)
     else
         test_coherent_algorithms(rng, hmm, control_seq; seq_ends, hmm_guess, init=false)
         test_type_stability(rng, hmm, control_seq; seq_ends, hmm_guess)
