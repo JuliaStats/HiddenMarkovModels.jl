@@ -144,16 +144,24 @@ Since it is a local optimization procedure, it requires a starting point that is
 init_guess = [0.5, 0.5]
 trans_guess = [0.6 0.4; 0.3 0.7]
 dists_guess = [MvNormal([-0.4, -0.7], I), MvNormal([0.4, 0.7], I)]
-# Fitting concrete `MvNormal` types fails since Distributions v0.25.129.  #src
-# The upstream fix is pending, see JuliaStats/Distributions.jl#2074.  #src
-# Until it is released, we switch to `LightDiagNormal` in the tests.  #src
-if pkgversion(Distributions) >= v"0.25.129"  #src
-    dists_guess = [  #src
-        HiddenMarkovModels.LightDiagNormal([-0.4, -0.7], ones(2)),  #src
-        HiddenMarkovModels.LightDiagNormal([0.4, 0.7], ones(2)),  #src
-    ]  #src
-    Distributions.mean(d::HiddenMarkovModels.LightDiagNormal) = d.μ  #src
-end  #src
+
+#=
+!!! warning "Fitting MvNormal is currently broken"
+    Since Distributions.jl v0.25.129, fitting `MvNormal` distributions fails with the error `suffstats is not implemented` (see [Distributions.jl#2074](https://github.com/JuliaStats/Distributions.jl/issues/2074)).
+    Until the [upstream fix](https://github.com/JuliaStats/Distributions.jl/pull/2078) is released, we replace them with [`HiddenMarkovModels.LightDiagNormal`](@ref) in the starting point on affected versions.
+=#
+
+if pkgversion(Distributions) >= v"0.25.129"
+    dists_guess = [
+        HiddenMarkovModels.LightDiagNormal([-0.4, -0.7], ones(2)),
+        HiddenMarkovModels.LightDiagNormal([0.4, 0.7], ones(2)),
+    ]
+    ## `LightDiagNormal` is not a Distributions.jl type, so we define its mean here
+    Distributions.mean(d::HiddenMarkovModels.LightDiagNormal) = d.μ
+end
+
+#-
+
 hmm_guess = HMM(init_guess, trans_guess, dists_guess);
 
 #=
