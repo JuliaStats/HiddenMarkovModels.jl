@@ -9,6 +9,13 @@ using Distributions:
     MultivariateDistribution,
     MatrixDistribution,
     DiscreteUnivariateDistribution,
+    MvNormal,
+    DiagNormal,
+    IsoNormal,
+    FullNormal,
+    PDMat,
+    PDiagMat,
+    ScalMat,
     Geometric,
     logccdf,
     fit,
@@ -29,8 +36,21 @@ function HiddenMarkovModels.fit_in_sequence!(
     x_vecs::AbstractVector{<:AbstractVector},
     w::AbstractVector,
 )
-    return dists[i] = fit(typeof(dists[i]), reduce(hcat, x_vecs), w)
+    return dists[i] = fit(fit_type(typeof(dists[i])), reduce(hcat, x_vecs), w)
 end
+
+#=
+Type passed to `fit` for a distribution of type `D`.
+Fitting concrete `MvNormal` types fails since Distributions v0.25.129 with
+`suffstats is not implemented` (see JuliaStats/Distributions.jl#2074), but fitting
+the `DiagNormal`, `IsoNormal` and `FullNormal` aliases still works and returns
+the same concrete type.
+TODO: remove the `MvNormal` methods once the upstream fix is released.
+=#
+fit_type(::Type{D}) where {D} = D
+fit_type(::Type{<:MvNormal{<:Real,<:PDiagMat}}) = DiagNormal
+fit_type(::Type{<:MvNormal{<:Real,<:ScalMat}}) = IsoNormal
+fit_type(::Type{<:MvNormal{<:Real,<:PDMat}}) = FullNormal
 
 #=
 

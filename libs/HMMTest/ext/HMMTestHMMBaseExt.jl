@@ -3,10 +3,27 @@ module HMMTestHMMBaseExt
 using HiddenMarkovModels
 import HiddenMarkovModels as HMMs
 using HMMBase: HMMBase
+using HMMBase.Distributions:
+    MvNormal, DiagNormal, IsoNormal, FullNormal, PDMat, PDiagMat, ScalMat, fit_mle
 using HMMTest
 using Random: AbstractRNG
 using Statistics: mean
 using Test: @test, @testset, @test_broken
+
+#=
+Fitting concrete `MvNormal` types fails since Distributions v0.25.129 with
+`suffstats is not implemented` (see JuliaStats/Distributions.jl#2074), but fitting
+the `DiagNormal`, `IsoNormal` and `FullNormal` aliases still works and returns
+the same concrete type. This mirrors the workaround in `HiddenMarkovModelsDistributionsExt`,
+and is passed to `HMMBase.fit_mle` as its `estimator`.
+TODO: remove once the upstream fix is released.
+=#
+fit_type(::Type{D}) where {D} = D
+fit_type(::Type{<:MvNormal{<:Real,<:PDiagMat}}) = DiagNormal
+fit_type(::Type{<:MvNormal{<:Real,<:ScalMat}}) = IsoNormal
+fit_type(::Type{<:MvNormal{<:Real,<:PDMat}}) = FullNormal
+
+hmmbase_estimator(::Type{D}, x, w) where {D} = fit_mle(fit_type(D), x, w)
 
 function HMMTest.test_identical_hmmbase(
     rng::AbstractRNG,
@@ -49,7 +66,7 @@ function HMMTest.test_identical_hmmbase(
             )
 
             hmm_est_base, hist_base = HMMBase.fit_mle(
-                hmm_guess_base, obs_mat; maxiter=10, tol=(-Inf)
+                hmm_guess_base, obs_mat; maxiter=10, tol=(-Inf), estimator=hmmbase_estimator
             )
             logL_evolution_base = hist_base.logtots
             hmm_est, logL_evolution = baum_welch(
