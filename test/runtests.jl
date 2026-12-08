@@ -1,19 +1,28 @@
+using Pkg
+
+TEST_SUITE = get(ENV, "JULIA_HMM_TEST_SUITE", "Standard")
+if TEST_SUITE == "HMMBase"
+    #= Fitting concrete `MvNormal` types fails since Distributions v0.25.129.
+    The upstream fix is pending, see JuliaStats/Distributions.jl#2074.
+    HMMBase only supports Distributions.jl types, so we pin an older version to keep testing it.
+    This is done before loading any package, since it can also downgrade DensityInterface.
+    TODO: remove the pin once the fix is released. =#
+    Pkg.add([
+        PackageSpec(; name="HMMBase"),
+        PackageSpec(; name="Distributions", version="0.25.128"),
+    ])
+    using HMMBase: HMMBase
+end
+
 using Aqua: Aqua
 using Documenter: Documenter
 using HiddenMarkovModels
 using JET
 using JuliaFormatter: JuliaFormatter
 using Literate
-using Pkg
 using Test
 
 include("utils.jl")
-
-TEST_SUITE = get(ENV, "JULIA_HMM_TEST_SUITE", "Standard")
-if TEST_SUITE == "HMMBase"
-    Pkg.add("HMMBase")
-    using HMMBase: HMMBase
-end
 
 Pkg.develop(; path=joinpath(dirname(@__DIR__), "libs", "HMMTest"))
 

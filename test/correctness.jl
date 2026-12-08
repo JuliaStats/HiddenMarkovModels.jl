@@ -76,8 +76,8 @@ end
 
     rng = StableRNG(63)
     if TEST_SUITE == "HMMBase"
-        # HMMBase only supports Distributions.jl types, so there is no fallback
-        MVNORMAL_FIT_BROKEN || test_identical_hmmbase(rng, hmm, T; hmm_guess)
+        # Distributions is pinned to a working version for this suite (see `runtests.jl`)
+        test_identical_hmmbase(rng, hmm, T; hmm_guess)
     else
         test_coherent_algorithms(rng, hmm, control_seq; seq_ends, hmm_guess, init=false)
         test_type_stability(rng, hmm, control_seq; seq_ends, hmm_guess)
