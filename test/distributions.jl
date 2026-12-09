@@ -82,3 +82,23 @@ end
     # Logdensity
     @test logdensityof(dist, x[1]) ≈ logdensityof(MvNormal(μ, Diagonal(abs2.(σ))), x[1])
 end
+
+#= Fitting concrete `MvNormal` types fails since Distributions v0.25.129, so the
+Distributions extension fits the `DiagNormal`, `IsoNormal` or `FullNormal` alias
+instead (see JuliaStats/Distributions.jl#2074). =#
+@testset "MvNormal fit_in_sequence!" begin
+    x = [randn(rng, 3) for _ in 1:1000]
+    w = rand(rng, 1000)
+    μ_ref = sum(w .* x) / sum(w)
+    for dist in (
+        MvNormal(zeros(3), Diagonal(ones(3))),
+        MvNormal(zeros(3), 1.0I),
+        MvNormal(zeros(3), [2.0 0.5 0.0; 0.5 1.0 0.0; 0.0 0.0 1.0]),
+    )
+        dists = [dist, dist]
+        @inferred HiddenMarkovModels.fit_in_sequence!(dists, 1, x, w)
+        @test dists[1] isa typeof(dist)
+        @test mean(dists[1]) ≈ μ_ref
+        @test dists[2] === dist
+    end
+end
