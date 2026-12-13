@@ -3,8 +3,7 @@ $(TYPEDEF)
 
 Basic implementation of an HMM.
 
-!!! warning
-    Zero entries of a structured or sparse `trans` are only treated as impossible transitions (log-probability `-Inf`) if it is a `SparseMatrixCSC`. Other sparse or structured matrix types may give silently wrong results.
+A `SparseMatrixCSC` transition matrix keeps its sparsity pattern in the log-probability cache. Other transition matrices use a dense log-probability cache.
 
 # Fields
 
@@ -80,7 +79,7 @@ function StatsAPI.fit!(
     end
     # Update logs
     hmm.loginit .= log.(hmm.init)
-    mynonzeros(hmm.logtrans) .= log.(mynonzeros(hmm.trans))
+    update_transition_logs!(hmm.logtrans, hmm.trans)
     # Safety check
     @argcheck valid_hmm(hmm)
     return nothing

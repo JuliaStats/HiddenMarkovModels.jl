@@ -118,6 +118,44 @@ end
     end
 end
 
+# Some sparse matrices apply unary broadcasts to their stored entries only.
+struct StoredEntryMatrix{T} <: AbstractMatrix{T}
+    entries::SparseMatrixCSC{T,Int}
+end
+
+Base.size(A::StoredEntryMatrix) = size(A.entries)
+Base.getindex(A::StoredEntryMatrix, i::Int, j::Int) = A.entries[i, j]
+
+function Base.Broadcast.broadcasted(::typeof(log), A::StoredEntryMatrix)
+    entries = copy(A.entries)
+    nonzeros(entries) .= log.(nonzeros(A.entries))
+    return StoredEntryMatrix(entries)
+end
+
+@testset "Structural zeros in transition probabilities" begin
+    init = [1.0, 0.0, 0.0, 0.0]
+    trans = [0.0 1.0 0.0 0.0; 1.0 0.0 0.0 0.0; 0.0 0.0 0.0 1.0; 0.0 0.0 1.0 0.0]
+    dists = [Categorical([i == j ? 0.94 : 0.02 for j in 1:4]) for i in 1:4]
+    durations = fill(Binomial(0, 0.5), 4)
+    obs = [1, 3, 4]
+    path = [1, 2, 1]
+    logp = log(0.94) + 2log(0.02)
+    dense = HSMM(init, trans, dists, durations)
+
+    for A in (StoredEntryMatrix(sparse(trans)), sparse(trans))
+        hmm = HMM(init, A, dists)
+        hsmm = HSMM(init, A, dists, durations)
+        for model in (hmm, hsmm)
+            q, logL = viterbi(model, obs)
+            @test q == path
+            @test only(logL) ≈ logp
+        end
+        for inference in (forward, forward_backward)
+            @test all(inference(hsmm, obs) .≈ inference(dense, obs))
+        end
+    end
+end
+
 @testset verbose = true "Normal transposed" begin  # issue 99
     dists = [Normal(μ[1][1]), Normal(μ[2][1])]
     dists_guess = [Normal(μ_guess[1][1]), Normal(μ_guess[2][1])]

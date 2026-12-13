@@ -8,9 +8,19 @@ mynonzeros(x::AbstractSparseArray) = nonzeros(x)
 mynnz(x::AbstractArray) = length(mynonzeros(x))
 
 elementwise_log(x::AbstractArray) = log.(x)
+elementwise_log(A::Matrix) = log.(A)
+
+# Generic inference reads every entry, including zeros outside a matrix's stored pattern.
+elementwise_log(A::AbstractMatrix) = [log(A[i, j]) for i in axes(A, 1), j in axes(A, 2)]
 
 function elementwise_log(A::SparseMatrixCSC)
     return SparseMatrixCSC(A.m, A.n, A.colptr, A.rowval, log.(A.nzval))
+end
+
+update_transition_logs!(log_A::AbstractMatrix, A::AbstractMatrix) = map!(log, log_A, A)
+
+function update_transition_logs!(log_A::SparseMatrixCSC, A::SparseMatrixCSC)
+    return map!(log, nonzeros(log_A), nonzeros(A))
 end
 
 #= Check that `x` is `log(0)` by its value alone. Since ForwardDiff 1.0, `==` also compares the
