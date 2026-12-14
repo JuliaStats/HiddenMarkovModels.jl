@@ -119,7 +119,7 @@ end
 end
 
 # Some sparse matrices apply unary broadcasts to their stored entries only.
-struct StoredEntryMatrix{T} <: AbstractMatrix{T}
+struct StoredEntryMatrix{T} <: AbstractSparseMatrix{T,Int}
     entries::SparseMatrixCSC{T,Int}
 end
 
@@ -132,6 +132,32 @@ function Base.Broadcast.broadcasted(::typeof(log), A::StoredEntryMatrix)
     return StoredEntryMatrix(entries)
 end
 
+function Base.Broadcast.broadcasted(::typeof(log), A::Transpose{<:Any,<:StoredEntryMatrix})
+    return transpose(log.(parent(A)))
+end
+
+struct UniformHMM <: AbstractHMM
+    n::Int
+end
+
+HMMs.initialization(hmm::UniformHMM) = HMMs.Fill(inv(hmm.n), hmm.n)
+HMMs.transition_matrix(hmm::UniformHMM) = HMMs.Fill(inv(hmm.n), hmm.n, hmm.n)
+HMMs.obs_distributions(hmm::UniformHMM) = HMMs.Fill(Normal(), hmm.n)
+
+function viterbi_allocations(hmm, obs, controls)
+    seq_ends = (length(obs),)
+    storage = HMMs.initialize_viterbi(hmm, obs, controls; seq_ends)
+    HMMs.viterbi!(storage, hmm, obs, controls; seq_ends)
+    return @allocated HMMs.viterbi!(storage, hmm, obs, controls; seq_ends)
+end
+
+@testset "Lazy transition log broadcast" begin
+    hmm = UniformHMM(2)
+    obs = [0.5, 0.0, -1.0]
+    @test HMMs.log_transition_matrix(hmm) === log.(transition_matrix(hmm))
+    @test viterbi_allocations(hmm, obs, fill(nothing, length(obs))) == 0
+end
+
 @testset "Structural zeros in transition probabilities" begin
     init = [1.0, 0.0, 0.0, 0.0]
     trans = [0.0 1.0 0.0 0.0; 1.0 0.0 0.0 0.0; 0.0 0.0 0.0 1.0; 0.0 0.0 1.0 0.0]
@@ -142,9 +168,13 @@ end
     logp = log(0.94) + 2log(0.02)
     dense = HSMM(init, trans, dists, durations)
 
-    for A in (StoredEntryMatrix(sparse(trans)), sparse(trans))
+    stored = StoredEntryMatrix(sparse(trans))
+    for A in (stored, transpose(stored), sparse(trans))
         hmm = HMM(init, A, dists)
         hsmm = HSMM(init, A, dists, durations)
+        log_A = HMMs.log_transition_matrix(hmm)
+        fill!(HMMs.mynonzeros(log_A), NaN)
+        HMMs.update_transition_logs!(log_A, A)
         for model in (hmm, hsmm)
             q, logL = viterbi(model, obs)
             @test q == path

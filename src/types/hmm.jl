@@ -3,7 +3,7 @@ $(TYPEDEF)
 
 Basic implementation of an HMM.
 
-A `SparseMatrixCSC` transition matrix keeps its sparsity pattern in the log-probability cache. Other transition matrices use a dense log-probability cache.
+A `SparseMatrixCSC` transition matrix keeps its sparsity pattern in the log-probability cache. Other matrices for which `issparse(trans)` is true, including wrappers of sparse matrices, use a dense cache to account for implicit zeros. Otherwise the cache is `log.(trans)`.
 
 # Fields
 
