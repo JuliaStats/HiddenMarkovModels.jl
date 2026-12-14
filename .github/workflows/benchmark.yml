@@ -10,7 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
     if: contains(github.event.pull_request.labels.*.name, 'run benchmark')
     env:
       JULIA_NUM_THREADS: auto
@@ -26,3 +25,5 @@ jobs:
           # benchmarks.jl uses StableRNGs directly; benchpkg's tmp_env only
           # includes BenchmarkTools/JSON3/Pkg/TOML by default, so add it here.
           extra-pkgs: StableRNGs
+          # Fork pull-request tokens cannot write comments; publish results in the job summary.
+          job-summary: "true"
