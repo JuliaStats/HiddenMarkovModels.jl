@@ -158,6 +158,24 @@ end
     @test viterbi_allocations(hmm, obs, fill(nothing, length(obs))) == 0
 end
 
+@testset "Refreshing sparse transition logs" begin
+    A = sparse([0.5 0.0; 0.0 0.25])
+    log_A = HMMs.elementwise_log(A)
+    fill!(nonzeros(log_A), 0.0)
+    @test HMMs.update_transition_logs!(log_A, A) === log_A
+    @test nonzeros(log_A) == log.(nonzeros(A))
+
+    # The cache shares the CSC indices, but has its own values.
+    for change! in (A -> (A[1, 2] = 0.25), A -> dropzeros!(fill!(A, 0.0)))
+        B = copy(A)
+        log_B = HMMs.elementwise_log(B)
+        previous = copy(nonzeros(log_B))
+        change!(B)
+        @test_throws ArgumentError HMMs.update_transition_logs!(log_B, B)
+        @test nonzeros(log_B) == previous
+    end
+end
+
 @testset "Structural zeros in transition probabilities" begin
     init = [1.0, 0.0, 0.0, 0.0]
     trans = [0.0 1.0 0.0 0.0; 1.0 0.0 0.0 0.0; 0.0 0.0 0.0 1.0; 0.0 0.0 1.0 0.0]

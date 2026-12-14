@@ -29,7 +29,9 @@ function update_transition_logs!(log_A::AbstractMatrix, A::AbstractMatrix)
 end
 
 function update_transition_logs!(log_A::SparseMatrixCSC, A::SparseMatrixCSC)
-    return map!(log, nonzeros(log_A), nonzeros(A))
+    @argcheck length(nonzeros(log_A)) == nnz(A)
+    nonzeros(log_A) .= log.(nonzeros(A))
+    return log_A
 end
 
 #= Check that `x` is `log(0)` by its value alone. Since ForwardDiff 1.0, `==` also compares the
