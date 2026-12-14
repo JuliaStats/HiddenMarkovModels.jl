@@ -9,8 +9,29 @@ mynnz(x::AbstractArray) = length(mynonzeros(x))
 
 elementwise_log(x::AbstractArray) = log.(x)
 
+function elementwise_log(A::AbstractMatrix)
+    # Sparse matrices and their wrappers may broadcast only over stored entries.
+    if issparse(A)
+        return [log(A[i, j]) for i in axes(A, 1), j in axes(A, 2)]
+    end
+    return log.(A)
+end
+
 function elementwise_log(A::SparseMatrixCSC)
     return SparseMatrixCSC(A.m, A.n, A.colptr, A.rowval, log.(A.nzval))
+end
+
+function update_transition_logs!(log_A::AbstractMatrix, A::AbstractMatrix)
+    if issparse(A)
+        return map!(log, log_A, A)
+    end
+    return log_A .= log.(A)
+end
+
+function update_transition_logs!(log_A::SparseMatrixCSC, A::SparseMatrixCSC)
+    @argcheck length(nonzeros(log_A)) == nnz(A)
+    nonzeros(log_A) .= log.(nonzeros(A))
+    return log_A
 end
 
 #= Check that `x` is `log(0)` by its value alone. Since ForwardDiff 1.0, `==` also compares the
