@@ -19,7 +19,8 @@ using FillArrays: AbstractFill, Fill
 using LinearAlgebra: Transpose, axpy!, dot, ldiv!, lmul!, mul!, parent
 using ProgressLogging: @withprogress, @logprogress
 using Random: Random, AbstractRNG, default_rng
-using SparseArrays: AbstractSparseArray, SparseMatrixCSC, nonzeros, nnz, nzrange, rowvals
+using SparseArrays:
+    AbstractSparseArray, SparseMatrixCSC, issparse, nonzeros, nnz, nzrange, rowvals
 using StatsAPI: StatsAPI, fit, fit!
 using StatsFuns: log2π, logaddexp
 

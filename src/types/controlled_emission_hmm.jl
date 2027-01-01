@@ -191,7 +191,7 @@ function StatsAPI.fit!(
     end
 
     hmm.loginit .= log.(hmm.init)
-    mynonzeros(hmm.logtrans) .= log.(mynonzeros(hmm.trans))
+    update_transition_logs!(hmm.logtrans, hmm.trans)
 
     @argcheck valid_hmm(hmm)
     return nothing

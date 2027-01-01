@@ -118,6 +118,92 @@ end
     end
 end
 
+# Some sparse matrices apply unary broadcasts to their stored entries only.
+struct StoredEntryMatrix{T} <: AbstractSparseMatrix{T,Int}
+    entries::SparseMatrixCSC{T,Int}
+end
+
+Base.size(A::StoredEntryMatrix) = size(A.entries)
+Base.getindex(A::StoredEntryMatrix, i::Int, j::Int) = A.entries[i, j]
+
+function Base.Broadcast.broadcasted(::typeof(log), A::StoredEntryMatrix)
+    entries = copy(A.entries)
+    nonzeros(entries) .= log.(nonzeros(A.entries))
+    return StoredEntryMatrix(entries)
+end
+
+function Base.Broadcast.broadcasted(::typeof(log), A::Transpose{<:Any,<:StoredEntryMatrix})
+    return transpose(log.(parent(A)))
+end
+
+struct UniformHMM <: AbstractHMM
+    n::Int
+end
+
+HMMs.initialization(hmm::UniformHMM) = HMMs.Fill(inv(hmm.n), hmm.n)
+HMMs.transition_matrix(hmm::UniformHMM) = HMMs.Fill(inv(hmm.n), hmm.n, hmm.n)
+HMMs.obs_distributions(hmm::UniformHMM) = HMMs.Fill(Normal(), hmm.n)
+
+function viterbi_allocations(hmm, obs, controls)
+    seq_ends = (length(obs),)
+    storage = HMMs.initialize_viterbi(hmm, obs, controls; seq_ends)
+    HMMs.viterbi!(storage, hmm, obs, controls; seq_ends)
+    return @allocated HMMs.viterbi!(storage, hmm, obs, controls; seq_ends)
+end
+
+@testset "Lazy transition log broadcast" begin
+    hmm = UniformHMM(2)
+    obs = [0.5, 0.0, -1.0]
+    @test HMMs.log_transition_matrix(hmm) === log.(transition_matrix(hmm))
+    @test viterbi_allocations(hmm, obs, fill(nothing, length(obs))) == 0
+end
+
+@testset "Refreshing sparse transition logs" begin
+    A = sparse([0.5 0.0; 0.0 0.25])
+    log_A = HMMs.elementwise_log(A)
+    fill!(nonzeros(log_A), 0.0)
+    @test HMMs.update_transition_logs!(log_A, A) === log_A
+    @test nonzeros(log_A) == log.(nonzeros(A))
+
+    # The cache shares the CSC indices, but has its own values.
+    for change! in (A -> (A[1, 2] = 0.25), A -> dropzeros!(fill!(A, 0.0)))
+        B = copy(A)
+        log_B = HMMs.elementwise_log(B)
+        previous = copy(nonzeros(log_B))
+        change!(B)
+        @test_throws ArgumentError HMMs.update_transition_logs!(log_B, B)
+        @test nonzeros(log_B) == previous
+    end
+end
+
+@testset "Structural zeros in transition probabilities" begin
+    init = [1.0, 0.0, 0.0, 0.0]
+    trans = [0.0 1.0 0.0 0.0; 1.0 0.0 0.0 0.0; 0.0 0.0 0.0 1.0; 0.0 0.0 1.0 0.0]
+    dists = [Categorical([i == j ? 0.94 : 0.02 for j in 1:4]) for i in 1:4]
+    durations = fill(Binomial(0, 0.5), 4)
+    obs = [1, 3, 4]
+    path = [1, 2, 1]
+    logp = log(0.94) + 2log(0.02)
+    dense = HSMM(init, trans, dists, durations)
+
+    stored = StoredEntryMatrix(sparse(trans))
+    for A in (stored, transpose(stored), sparse(trans))
+        hmm = HMM(init, A, dists)
+        hsmm = HSMM(init, A, dists, durations)
+        log_A = HMMs.log_transition_matrix(hmm)
+        fill!(HMMs.mynonzeros(log_A), NaN)
+        HMMs.update_transition_logs!(log_A, A)
+        for model in (hmm, hsmm)
+            q, logL = viterbi(model, obs)
+            @test q == path
+            @test only(logL) ≈ logp
+        end
+        for inference in (forward, forward_backward)
+            @test all(inference(hsmm, obs) .≈ inference(dense, obs))
+        end
+    end
+end
+
 @testset verbose = true "Normal transposed" begin  # issue 99
     dists = [Normal(μ[1][1]), Normal(μ[2][1])]
     dists_guess = [Normal(μ_guess[1][1]), Normal(μ_guess[2][1])]

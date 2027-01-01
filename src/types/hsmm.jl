@@ -3,9 +3,6 @@ $(TYPEDEF)
 
 Basic implementation of an HSMM with explicit state durations.
 
-!!! warning
-    Zero entries of a structured or sparse `trans` are only treated as impossible transitions (log-probability `-Inf`) if it is a `SparseMatrixCSC`. Other sparse or structured matrix types may give silently wrong results.
-
 # Fields
 
 $(TYPEDFIELDS)
@@ -113,7 +110,7 @@ function StatsAPI.fit!(
     end
     # Update logs
     hsmm.loginit .= log.(hsmm.init)
-    mynonzeros(hsmm.logtrans) .= log.(mynonzeros(hsmm.trans))
+    update_transition_logs!(hsmm.logtrans, hsmm.trans)
     # Safety check
     @argcheck valid_hsmm(hsmm)
     return nothing
